@@ -1,0 +1,62 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>AV Report Archive</title>
+<style>
+:root{--bg:#fff;--fg:#1c1f24;--muted:#5b6370;--card:#f5f6f8;--line:#dde0e5;--accent:#0b57d0;--tag:#e8f0fe;--hl:#fff3b0}
+@media (prefers-color-scheme:dark){:root{--bg:#14161a;--fg:#e6e8eb;--muted:#9aa3af;--card:#1d2026;--line:#2c313a;--accent:#8ab4f8;--tag:#233047;--hl:#5a4b00}}
+body{margin:0;background:var(--bg);color:var(--fg);font:16px/1.55 system-ui,-apple-system,Segoe UI,Roboto,sans-serif}
+main{max-width:860px;margin:0 auto;padding:24px 16px 64px}
+h1{font-size:1.7rem;margin:0 0 4px}
+a{color:var(--accent)}
+.meta{color:var(--muted);font-size:.92rem}
+input{width:100%;box-sizing:border-box;font:inherit;padding:10px 12px;border:1px solid var(--line);border-radius:8px;background:var(--card);color:var(--fg);margin:16px 0 4px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:8px;padding:12px 14px;margin:10px 0}
+.card h2{margin:0 0 6px;font-size:1.1rem}
+.tag{display:inline-block;background:var(--tag);color:var(--accent);border-radius:4px;padding:1px 7px;font-size:.78rem;margin:2px 4px 2px 0}
+.snip{font-size:.9rem;color:var(--muted);margin-top:6px}
+mark{background:var(--hl);color:inherit;border-radius:2px}
+</style>
+</head>
+<body>
+<main>
+<p style="margin:0 0 12px;font-size:.92rem"><a href="index.html">&larr; Latest report</a></p>
+<h1>Past reports</h1>
+<p class="meta">Every weekly AV product-announcements report, newest first. Search by product, company or show (e.g. “FS8”, “Brompton”, “LDI”).</p>
+<input id="q" type="search" placeholder="Search all reports…" autocomplete="off" aria-label="Search all reports">
+<p class="meta" id="count"></p>
+<div id="list"></div>
+</main>
+<script>
+(function(){
+  var data=[], list=document.getElementById('list'), q=document.getElementById('q'), count=document.getElementById('count');
+  function esc(s){return s.replace(/[&<>"]/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c];});}
+  function fmt(d){var p=d.split('-');var m=['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];return (+p[2])+' '+m[p[1]-1]+' '+p[0];}
+  function hl(s,terms){s=esc(s);terms.forEach(function(t){if(!t)return;s=s.replace(new RegExp('('+t.replace(/[.*+?^${}()|[\]\\]/g,'\\$&')+')','gi'),'<mark>$1</mark>');});return s;}
+  function render(){
+    var raw=q.value.trim().toLowerCase(), terms=raw.split(/\s+/).filter(Boolean), out=[];
+    data.forEach(function(r){
+      var hay=(r.text+' '+r.items.join(' ')).toLowerCase();
+      if(terms.some(function(t){return hay.indexOf(t)<0;}))return;
+      var items=terms.length?r.items.filter(function(i){var l=i.toLowerCase();return terms.some(function(t){return l.indexOf(t)>=0;});}):r.items.slice(0,6);
+      var snip='';
+      if(terms.length){var i=r.text.toLowerCase().indexOf(terms[0]);if(i>=0){var a=Math.max(0,i-90);snip=(a?'…':'')+r.text.slice(a,i+160)+'…';}}
+      out.push('<div class="card"><h2><a href="'+esc(r.url)+'">Report — '+fmt(r.date)+'</a></h2>'+
+        items.map(function(i){return '<span class="tag">'+hl(i,terms)+'</span>';}).join('')+
+        (!terms.length&&r.items.length>6?'<span class="tag">+'+(r.items.length-6)+' more</span>':'')+
+        (snip?'<div class="snip">'+hl(snip,terms)+'</div>':'')+'</div>');
+    });
+    list.innerHTML=out.join('')||'<p class="meta">No reports match.</p>';
+    count.textContent=terms.length?out.length+' of '+data.length+' reports match':data.length+' reports';
+    try{history.replaceState(null,'',raw?'#q='+encodeURIComponent(q.value):location.pathname);}catch(e){}
+  }
+  var m=location.hash.match(/q=([^&]*)/); if(m)q.value=decodeURIComponent(m[1]);
+  q.addEventListener('input',render);
+  fetch('reports/index.json').then(function(r){return r.json();}).then(function(d){data=d;render();})
+    .catch(function(){list.innerHTML='<p class="meta">Could not load the report index.</p>';});
+})();
+</script>
+</body>
+</html>
